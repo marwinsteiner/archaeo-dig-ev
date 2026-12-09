@@ -1,0 +1,125 @@
+
+Family: multinom 
+Link function: 
+
+Formula:
+y ~ s(elev, bs = "cr", k = 5) + s(slope, bs = "cr", k = 5) + 
+    s(tpi300, bs = "cr", k = 5) + s(log_water, bs = "cr", k = 5) + 
+    s(log_dcoast, bs = "cr", k = 5) + s(vis, bs = "cr", k = 5) + 
+    tpi1000 + soc + ph + northness + eastness + log_droad + forest + 
+    s(x, y_km, k = 60)
+<environment: 0x000001dd20852e70>
+~s(elev, bs = "cr", k = 5) + s(slope, bs = "cr", k = 5) + s(tpi300, 
+    bs = "cr", k = 5) + s(log_water, bs = "cr", k = 5) + s(log_dcoast, 
+    bs = "cr", k = 5) + s(vis, bs = "cr", k = 5) + tpi1000 + 
+    soc + ph + northness + eastness + log_droad + forest + s(x, 
+    y_km, k = 60)
+<environment: 0x000001dd20852e70>
+~s(elev, bs = "cr", k = 5) + s(slope, bs = "cr", k = 5) + s(tpi300, 
+    bs = "cr", k = 5) + s(log_water, bs = "cr", k = 5) + s(log_dcoast, 
+    bs = "cr", k = 5) + s(vis, bs = "cr", k = 5) + tpi1000 + 
+    soc + ph + northness + eastness + log_droad + forest + s(x, 
+    y_km, k = 60)
+<environment: 0x000001dd20852e70>
+~s(elev, bs = "cr", k = 5) + s(slope, bs = "cr", k = 5) + s(tpi300, 
+    bs = "cr", k = 5) + s(log_water, bs = "cr", k = 5) + s(log_dcoast, 
+    bs = "cr", k = 5) + s(vis, bs = "cr", k = 5) + tpi1000 + 
+    soc + ph + northness + eastness + log_droad + forest + s(x, 
+    y_km, k = 60)
+<environment: 0x000001dd20852e70>
+~s(elev, bs = "cr", k = 5) + s(slope, bs = "cr", k = 5) + s(tpi300, 
+    bs = "cr", k = 5) + s(log_water, bs = "cr", k = 5) + s(log_dcoast, 
+    bs = "cr", k = 5) + s(vis, bs = "cr", k = 5) + tpi1000 + 
+    soc + ph + northness + eastness + log_droad + forest + s(x, 
+    y_km, k = 60)
+<environment: 0x000001dd20852e70>
+
+Parametric coefficients:
+                Estimate Std. Error z value Pr(>|z|)    
+(Intercept)   -4.342e+00  4.043e+00  -1.074 0.282779    
+tpi1000       -1.597e-02  6.317e-03  -2.528 0.011477 *  
+soc           -6.497e-02  3.724e-02  -1.745 0.081032 .  
+ph             8.503e-02  7.573e-01   0.112 0.910606    
+northness     -3.358e-01  1.588e-01  -2.115 0.034431 *  
+eastness      -4.020e-01  1.402e-01  -2.868 0.004131 ** 
+log_droad     -5.605e-02  1.148e-01  -0.488 0.625257    
+forest        -6.838e-01  2.487e-01  -2.749 0.005974 ** 
+(Intercept).1 -3.023e+00  3.636e+00  -0.832 0.405686    
+tpi1000.1     -2.141e-02  6.376e-03  -3.358 0.000784 ***
+soc.1         -5.067e-02  3.590e-02  -1.411 0.158113    
+ph.1           1.332e-01  6.837e-01   0.195 0.845576    
+northness.1   -4.214e-01  1.446e-01  -2.914 0.003567 ** 
+eastness.1    -1.507e-01  1.264e-01  -1.193 0.232943    
+log_droad.1   -3.861e-01  9.730e-02  -3.968 7.25e-05 ***
+forest.1      -2.898e-01  2.312e-01  -1.253 0.210024    
+(Intercept).2 -1.085e+01  3.886e+00  -2.791 0.005250 ** 
+tpi1000.2     -1.943e-02  6.150e-03  -3.160 0.001580 ** 
+soc.2         -4.587e-02  3.623e-02  -1.266 0.205464    
+ph.2           1.486e+00  7.173e-01   2.071 0.038323 *  
+northness.2   -3.935e-01  1.267e-01  -3.106 0.001895 ** 
+eastness.2    -2.977e-02  1.088e-01  -0.274 0.784280    
+log_droad.2   -2.606e-01  9.064e-02  -2.875 0.004045 ** 
+forest.2      -1.307e+00  2.457e-01  -5.320 1.04e-07 ***
+(Intercept).3 -1.013e+01  6.473e+00  -1.566 0.117449    
+tpi1000.3     -8.263e-04  1.135e-02  -0.073 0.941962    
+soc.3         -4.938e-03  6.308e-02  -0.078 0.937602    
+ph.3           1.316e+00  1.173e+00   1.122 0.261813    
+northness.3   -3.148e-02  2.502e-01  -0.126 0.899854    
+eastness.3     6.154e-02  2.122e-01   0.290 0.771870    
+log_droad.3   -7.202e-01  1.827e-01  -3.942 8.08e-05 ***
+forest.3      -1.032e+00  4.561e-01  -2.263 0.023639 *  
+(Intercept).4 -5.572e-01  2.684e+00  -0.208 0.835537    
+tpi1000.4     -8.790e-03  3.902e-03  -2.253 0.024279 *  
+soc.4         -1.371e-02  2.426e-02  -0.565 0.571841    
+ph.4          -2.224e-01  5.106e-01  -0.436 0.663061    
+northness.4   -3.575e-01  9.331e-02  -3.831 0.000127 ***
+eastness.4     7.345e-02  8.190e-02   0.897 0.369810    
+log_droad.4   -4.270e-01  6.477e-02  -6.593 4.32e-11 ***
+forest.4      -7.642e-01  1.527e-01  -5.003 5.64e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Approximate significance of smooth terms:
+                   edf Ref.df  Chi.sq  p-value    
+s(elev)          3.223  3.675  24.411 8.82e-05 ***
+s(slope)         2.616  3.134  11.005 0.014229 *  
+s(tpi300)        2.619  3.077  69.351  < 2e-16 ***
+s(log_water)     3.208  3.662  28.911 9.90e-06 ***
+s(log_dcoast)    2.583  2.993   3.759 0.308904    
+s(vis)           1.001  1.001   1.269 0.260248    
+s(x,y_km)        6.089  8.663  11.617 0.235256    
+s.1(elev)        1.013  1.024   4.143 0.044063 *  
+s.1(slope)       1.001  1.002  22.793 1.42e-06 ***
+s.1(tpi300)      2.612  3.162  35.408 9.39e-08 ***
+s.1(log_water)   1.017  1.033   0.026 0.924565    
+s.1(log_dcoast)  2.440  2.774   2.555 0.297932    
+s.1(vis)         1.996  2.509   4.774 0.108916    
+s.1(x,y_km)     19.192 26.223  88.984  < 2e-16 ***
+s.2(elev)        3.064  3.429  32.959 7.80e-07 ***
+s.2(slope)       3.148  3.620  36.688 3.95e-07 ***
+s.2(tpi300)      1.004  1.007  13.592 0.000234 ***
+s.2(log_water)   1.003  1.006  15.360 8.95e-05 ***
+s.2(log_dcoast)  1.001  1.001   0.001 0.980426    
+s.2(vis)         2.589  3.104  10.305 0.016099 *  
+s.2(x,y_km)     23.777 31.381 106.096  < 2e-16 ***
+s.3(elev)        2.199  2.621   7.068 0.078085 .  
+s.3(slope)       2.792  3.239   4.698 0.161369    
+s.3(tpi300)      1.087  1.168   0.179 0.707802    
+s.3(log_water)   1.022  1.043   1.471 0.239806    
+s.3(log_dcoast)  3.088  3.430  16.941 0.001217 ** 
+s.3(vis)         1.156  1.294   0.143 0.749794    
+s.3(x,y_km)      5.123  7.263   5.453 0.647688    
+s.4(elev)        2.934  3.460  17.089 0.001646 ** 
+s.4(slope)       3.673  3.926  37.150 5.37e-07 ***
+s.4(tpi300)      1.242  1.439   8.062 0.006388 ** 
+s.4(log_water)   1.531  1.874   0.759 0.619085    
+s.4(log_dcoast)  2.016  2.362   3.865 0.345459    
+s.4(vis)         2.315  2.869   4.036 0.314715    
+s.4(x,y_km)     19.806 27.321  44.932 0.022089 *  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Deviance explained = 19.6%
+-REML = -15603  Scale est. = 1         n = 20941
+
+log f = -3.549189 

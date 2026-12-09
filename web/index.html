@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kilmartin dig prospects</title>
+<meta name="claude:search" content="An interactive archaeological prospection map that shades a landscape by the expected research value of digging each 30 metre cell, with priority zones, ranked candidate dig areas and a grant-budget planner. Users adjust the value of each site type, draw an area to price it, and read the model's validation evidence. It looks like a survey plan: a hillshaded terrain map with heather-coloured value shading, black antiquity symbols and a gazetteer-style side panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE work: a prospection report a funder can interrogate, calm and exact
+   IDEA an archaeological survey plan with its gazetteer: OS-style antiquity symbols over hillshade
+   PICTURE the map itself, shaded by expected value in heather tones, candidate blocks numbered on it
+   COLOUR white ground, ink near-black, heather plum leads, slate blue only for "costs more than it is worth"
+   TYPE Archivo for titles and figures, Source Sans 3 for text
+   LAYOUT laptop: title strip, map left (fills), gazetteer panel right 430px; phone: title, map 62vh, panel */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141116);--ink:light-dark(#1e1a20,#eee9f0);--mut:light-dark(#5e5862,#aaa3ae);--line:light-dark(#e7e2e9,#2e2932);--soft:light-dark(#f7f3f6,#1c181e);--acc:light-dark(#7d1d5f,#ec8cc3);--acc2:light-dark(#b13f88,#c4609d);--neg:light-dark(#3e6a97,#7da7d4);--sym:light-dark(#111,#f4f0f5);--halo:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow-x:clip}
+h1,h2,h3,.fig-num{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(26px,3.2vw,38px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:21px;line-height:1.15;margin:0 0 8px;font-weight:700}
+h3{font-size:16px;margin:14px 0 6px;font-weight:700}
+p{margin:0 0 10px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 28px;align-items:end;padding:14px max(2vw,16px) 12px;border-bottom:1px solid var(--line)}
+.top p{margin:6px 0 0;color:var(--mut);max-width:78ch;font-size:16px}
+.top p b{color:var(--ink)}
+.kpis{display:flex;gap:22px;flex-wrap:wrap}
+.kpi{min-width:9em}
+.kpi .fig-num{font-size:30px;font-weight:800;line-height:1;color:var(--acc);white-space:nowrap}
+.kpi span{display:block;font-size:13px;color:var(--mut);line-height:1.3;margin-top:4px;max-width:14em}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:var(--soft)}
+.panel{overflow-y:auto;border-left:1px solid var(--line);padding:18px 20px 40px}
+.sec{padding:16px 0 18px;border-bottom:1px solid var(--line)}
+.sec:first-child{padding-top:0}
+.note{font-size:13px;color:var(--mut);line-height:1.4}
+.mapbar{position:absolute;z-index:500;top:10px;left:56px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.seg{display:flex;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;pointer-events:auto;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button{font:600 14px "Source Sans 3",sans-serif;border:0;background:none;color:var(--ink);padding:8px 11px;border-radius:7px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--bg)}
+.seg button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+select{font:16px "Source Sans 3",sans-serif;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:38px;pointer-events:auto}
+.legend{position:absolute;z-index:500;left:10px;bottom:22px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:min(300px,calc(100% - 20px));box-shadow:0 1px 3px rgba(0,0,0,.12);font-size:13px}
+.legend b{display:block;font-size:14px;margin-bottom:6px}
+.ramp{height:12px;border-radius:3px;margin:4px 0 2px}
+.ticks{display:flex;justify-content:space-between;color:var(--mut);white-space:nowrap}
+.keyrow{display:flex;align-items:center;gap:7px;margin:3px 0}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;z-index:900;background:var(--bg);color:var(--mut);font-size:16px;text-align:center;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;color:var(--mut);text-align:left;font-size:13px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.n{white-space:nowrap}
+tr.pick{cursor:pointer}
+tr.pick:hover{background:var(--soft)}
+tr.inport td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.tablewrap{max-height:340px;overflow:auto}
+.big{font-family:Archivo,sans-serif;font-size:28px;font-weight:800;line-height:1.1;color:var(--acc)}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:10px 0}
+.stat span{display:block;font-size:13px;color:var(--mut)}
+.stat b{font-family:Archivo,sans-serif;font-size:19px;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 10px;align-items:center;margin:4px 0}
+.slider label{font-size:14px}
+.slider output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.slider input{grid-column:1/-1}
+.btn{font:600 15px "Source Sans 3",sans-serif;border:1px solid var(--acc);color:var(--acc);background:var(--bg);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--acc);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.checks label{display:flex;align-items:center;gap:9px;min-height:36px;font-size:15px}
+.checks input{width:18px;height:18px;accent-color:var(--acc)}
+.bars .r{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.bars .t{height:10px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--acc);border-radius:0 3px 3px 0}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums}
+.fig{position:relative;min-height:220px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Source Sans 3",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.small-mult{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.small-mult .fig{min-height:118px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tabs button{font:600 14px "Source Sans 3",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 11px;cursor:pointer;min-height:36px}
+.tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+pre{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:13px;overflow-x:auto;margin:6px 0}
+ul{padding-left:18px;margin:6px 0}
+li{margin:4px 0}
+a{color:var(--acc)}
+.sym{color:var(--sym)}
+.leaflet-container{font:14px "Source Sans 3",sans-serif;background:var(--soft)}
+.leaflet-popup-content{margin:12px 14px;min-width:230px;font-size:14px;line-height:1.4}
+.leaflet-popup-content h3{margin:0 0 4px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
+.pp-grid{display:grid;grid-template-columns:auto auto;gap:1px 14px}
+.pp-grid span{color:var(--mut)}
+.pp-grid b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.place-lbl{font:600 13px "Source Sans 3",sans-serif;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);white-space:nowrap}
+.blk-lbl{font:800 13px Archivo,sans-serif;color:#fff;background:var(--acc);border-radius:5px;padding:1px 5px;white-space:nowrap;box-shadow:0 0 0 1.5px var(--bg)}
+.ev-canvas{image-rendering:pixelated}
+.symi{display:flex;align-items:center;justify-content:center}
+.drawing .leaflet-interactive,.drawing .leaflet-marker-icon{pointer-events:none}
+.zlo .symi svg{width:8px;height:8px}
+.zmid .symi svg{width:11px;height:11px}
+:root[data-theme=dark] .basemap-img,:root[data-theme=dark] .leaflet-tile-pane{filter:invert(.9) hue-rotate(180deg) brightness(.85) contrast(.95)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .basemap-img,:root:not([data-theme=light]) .leaflet-tile-pane{filter:invert(.9) hue-rotate(180deg) brightness(.85) contrast(.95)}}
+@media (max-width:900px){
+  body{display:block;height:auto}
+  html{height:auto}
+  .top{grid-template-columns:1fr}
+  .app{display:block}
+  .mapwrap{height:62vh;min-height:380px}
+  .panel{border-left:0;overflow:visible;padding:16px max(4vw,16px) 40px}
+  .mapbar{left:52px}
+}
+@media (max-width:600px){table{font-size:13px}th,td{padding:5px 3px}.kpi .fig-num{font-size:24px}.legend{bottom:10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Kilmartin dig prospects</h1>
+    <p id="finding">Expected research value of excavating every 30 m cell of Kilmartin Glen and Mid-Argyll, from a spatial multinomial model of 988 recorded sites, corrected for where archaeologists have looked.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</header>
+<main class="app">
+  <section class="mapwrap" aria-label="Map">
+    <div id="map"></div>
+    <div class="mapbar">
+      <div class="seg" role="group" aria-label="Map shows" id="viewseg">
+        <button data-v="ev" aria-pressed="true">Value</button>
+        <button data-v="net" aria-pressed="false">Value − cost</button>
+        <button data-v="zone" aria-pressed="false">Zones</button>
+        <button data-v="type" aria-pressed="false">Site type</button>
+        <button data-v="conf" aria-pressed="false">Confidence</button>
+      </div>
+      <select id="typesel" aria-label="Site type shown" hidden></select>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="loading" id="loading">Loading the model surfaces (about 4 MB)…</div>
+  </section>
+
+  <aside class="panel">
+    <section class="sec">
+      <h2 id="cand-h">Candidate dig areas</h2>
+      <p class="note" id="cand-note"></p>
+      <div class="tablewrap"><table id="cand"><thead><tr><th>#</th><th>Where</th><th class="n">New sites</th><th class="n">Value − cost</th><th class="n">Break-even</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="sec">
+      <h2>Spend a grant</h2>
+      <div class="slider"><label for="budget">Budget</label><output id="budget-o"></output><input type="range" id="budget" min="20000" max="400000" step="5000"></div>
+      <div id="port"></div>
+      <div class="fig" id="hist" style="min-height:150px"><svg></svg></div>
+      <p class="note">Blocks are chosen to maximise expected value within the budget. Bars show 200 posterior simulations of the portfolio's value; the line is its cost.</p>
+    </section>
+
+    <section class="sec">
+      <h2>What a site of each type is worth</h2>
+      <p class="note" id="ahp-note"></p>
+      <div id="sliders"></div>
+      <div class="btns"><button class="btn" id="reset-v">Reset to elicited weights</button></div>
+    </section>
+
+    <section class="sec">
+      <h2>Price any parcel</h2>
+      <p class="note">Draw the land you want funded: click to place corners, then press Finish.</p>
+      <div class="btns"><button class="btn primary" id="draw">Draw a parcel</button><button class="btn" id="finish" disabled>Finish</button><button class="btn" id="clear" disabled>Clear</button></div>
+      <div id="area"></div>
+    </section>
+
+    <section class="sec checks">
+      <h2>Layers</h2>
+      <label><input type="checkbox" id="l-known" checked> Recorded sites (Canmore)</label>
+      <label><input type="checkbox" id="l-sched" checked> Scheduled monuments (no digging without consent)</label>
+      <label><input type="checkbox" id="l-inv" checked> Already excavated or evaluated</label>
+      <label><input type="checkbox" id="l-blocks" checked> Candidate dig areas</label>
+      <label><input type="checkbox" id="l-ref" checked> Roads, streams and places</label>
+      <label><input type="checkbox" id="l-osm" disabled> OpenStreetMap tiles <span class="note" id="osm-note">(checking…)</span></label>
+      <div class="slider"><label for="opac">Shading opacity</label><output id="opac-o">85%</output><input type="range" id="opac" min="20" max="100" value="85"></div>
+      <div id="symkey"></div>
+    </section>
+
+    <section class="sec">
+      <h2 id="cv-h">How well it finds sites it never saw</h2>
+      <p id="cv-text"></p>
+      <div class="fig" id="capfig"><svg></svg></div>
+      <h3>Each type against unrecorded ground</h3>
+      <div class="bars" id="aucbars"></div>
+      <p class="note" id="cv-note"></p>
+    </section>
+
+    <section class="sec">
+      <h2>What draws each type of site</h2>
+      <p class="note">Change in odds of a site relative to a typical cell, holding everything else at its median; shaded band is ±2 standard errors.</p>
+      <div class="tabs" id="efftabs"></div>
+      <div class="small-mult" id="effs"></div>
+    </section>
+
+    <section class="sec">
+      <h2>Correcting for where archaeologists looked</h2>
+      <p id="effort-text"></p>
+      <table id="efftab"><thead><tr><th>Site type</th><th class="n">Hidden by forestry</th><th class="n">Records per doubling of distance from a track</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section class="sec">
+      <h2>Method</h2>
+      <p>The ground is cut into 30 m cells <i>i</i>. Each cell holds exactly one state <i>k</i>: no site (<i>k</i> = 0) or one of five site types. A multinomial logit gives</p>
+      <pre>P(ik) = exp(X(i)·b(k) + u(ik)) / (1 + Σm exp(X(i)·b(m) + u(im)))
+E[V(i)] = Σk P(ik)·V(k)      Net(i) = E[V(i)] − C(i)</pre>
+      <p>X holds elevation, slope, local prominence, walking time to fresh water, distance to the coast and visibility as penalised smooths, with broad-scale prominence, aspect and topsoil carbon and pH as linear terms; u is a thin-plate spatial random effect per type (mgcv <code>multinom</code>, REML). Survey effort enters each linear predictor through distance from vehicle access and modern forestry, and is fixed at well-surveyed open ground for prediction. The model is fitted on every recorded site plus a random sample of unrecorded cells, and the intercepts are corrected for that sampling. Uncertainty comes from 300 draws from the Bayesian posterior of all coefficients (conditional on the REML smoothing parameters), pushed through every derived figure.</p>
+      <p>Zones rank open ground by expected value: zone A is the smallest area holding the first quarter of the landscape's total, then B, C, D. Candidate dig areas are 150 m blocks chosen greedily by value − cost, at least 300 m apart, at least 80% unprotected and not already investigated.</p>
+      <p class="note" id="cost-note"></p>
+    </section>
+
+    <section class="sec">
+      <h2>Data</h2>
+      <div class="tablewrap" style="max-height:none"><table><thead><tr><th>Source</th><th>Used for</th><th>Licence</th></tr></thead><tbody id="srcs"></tbody></table></div>
+    </section>
+
+    <section class="sec">
+      <h2>Limits to state in a proposal</h2>
+      <ul id="limits"></ul>
+    </section>
+
+    <section class="sec" style="border:0">
+      <h2>Reproduce or retarget</h2>
+      <p>Edit <code>config.yml</code> (study area, classes, value weights, costs) and run the pipeline; it rebuilds this page from public data.</p>
+      <pre id="cmd">git clone https://github.com/marwinsteiner/archaeo-dig-ev
+cd archaeo-dig-ev
+Rscript run_all.R</pre>
+      <div class="btns"><button class="btn" id="copy">Copy commands</button></div>
+      <p class="note" id="gen"></p>
+    </section>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const D = window.DIG;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = x => { const a = Math.abs(x), s = x < 0 ? '−' : ''; return a >= 1e6 ? s + '£' + (a/1e6).toFixed(2) + 'm' : a >= 1e4 ? s + '£' + Math.round(a/1e3) + 'k' : a >= 1e3 ? s + '£' + (a/1e3).toFixed(1) + 'k' : s + '£' + Math.round(a); };
+const pct = (x, d = 0) => (100 * x).toFixed(d) + '%';
+const fmt1 = x => x >= 10 ? x.toFixed(0) : x.toFixed(1);
+if (!D) { $('#loading').textContent = 'data.js did not load: run the R pipeline (Rscript run_all.R) to build it.'; throw new Error('no data'); }
+
+const K = D.classes.length, nx = D.nx, ny = D.ny, N = nx * ny, B = D.bounds, SM = D.summary;
+const keys = D.classes.map(c => c.key), labels = D.classes.map(c => c.label);
+const shortLab = {settlement:'Settlement', ceremonial:'Ceremonial', rockart:'Rock art', finds:'Findspot', postmed:'Post-medieval'};
+const V0 = D.classes.map(c => c.V);
+let V = V0.slice();
+
+/* ---------- geometry ---------- */
+const R = 6378137, rad = Math.PI / 180;
+const merc = (lat, lng) => [R * lng * rad, R * Math.log(Math.tan(Math.PI / 4 + lat * rad / 2))];
+const [X0, Y0] = merc(B.south, B.west), [X1, Y1] = merc(B.north, B.east), CS = (X1 - X0) / nx;
+const cellAt = ll => { const [x, y] = merc(ll.lat, ll.lng); const c = Math.floor((x - X0) / CS), r = Math.floor((Y1 - y) / CS); return c < 0 || r < 0 || c >= nx || r >= ny ? -1 : r * nx + c; };
+const gridRef = (lat, lng) => { // WGS84 -> OSGB36 via Helmert, then TM (approx. 5 m)
+  const a1 = 6378137, b1 = 6356752.3141, e1 = 1 - b1*b1/(a1*a1), p = lat*rad, l = lng*rad;
+  const nu1 = a1 / Math.sqrt(1 - e1*Math.sin(p)**2);
+  let x = nu1*Math.cos(p)*Math.cos(l), y = nu1*Math.cos(p)*Math.sin(l), z = (1-e1)*nu1*Math.sin(p);
+  const tx = -446.448, ty = 125.157, tz = -542.06, s = 20.4894e-6, rx = -0.1502/3600*rad, ry = -0.247/3600*rad, rz = -0.8421/3600*rad;
+  const x2 = tx + (1+s)*x - rz*y + ry*z, y2 = ty + rz*x + (1+s)*y - rx*z, z2 = tz - ry*x + rx*y + (1+s)*z;
+  const a = 6377563.396, b = 6356256.909, e2 = 1 - b*b/(a*a), pr = Math.sqrt(x2*x2 + y2*y2);
+  let ph = Math.atan2(z2, pr*(1-e2)); for (let i = 0; i < 6; i++) { const nu = a/Math.sqrt(1-e2*Math.sin(ph)**2); ph = Math.atan2(z2 + e2*nu*Math.sin(ph), pr); }
+  const la = Math.atan2(y2, x2), F0 = 0.9996012717, ph0 = 49*rad, la0 = -2*rad, n = (a-b)/(a+b);
+  const nu = a*F0/Math.sqrt(1-e2*Math.sin(ph)**2), rho = a*F0*(1-e2)/Math.pow(1-e2*Math.sin(ph)**2, 1.5), eta2 = nu/rho - 1;
+  const dp = ph - ph0, sp = ph + ph0;
+  const M = b*F0*((1+n+1.25*n*n+1.25*n**3)*dp - (3*n+3*n*n+21/8*n**3)*Math.sin(dp)*Math.cos(sp) + (15/8*n*n+15/8*n**3)*Math.sin(2*dp)*Math.cos(2*sp) - 35/24*n**3*Math.sin(3*dp)*Math.cos(3*sp));
+  const c = Math.cos(ph), t = Math.tan(ph), dl = la - la0;
+  const I = M - 100000, II = nu/2*Math.sin(ph)*c, III = nu/24*Math.sin(ph)*c**3*(5-t*t+9*eta2), IIIA = nu/720*Math.sin(ph)*c**5*(61-58*t*t+t**4);
+  const IV = nu*c, V5 = nu/6*c**3*(nu/rho - t*t), VI = nu/120*c**5*(5-18*t*t+t**4+14*eta2-58*t*t*eta2);
+  const N2 = I + II*dl*dl + III*dl**4 + IIIA*dl**6, E = 400000 + IV*dl + V5*dl**3 + VI*dl**5;
+  const L = 'ABCDEFGHJKLMNOPQRSTUVWXYZ', e100 = Math.floor(E/1e5), n100 = Math.floor(N2/1e5);
+  const l1 = (19-n100) - (19-n100)%5 + Math.floor((e100+10)/5), l2 = (19-n100)*5%25 + e100%5;
+  const pad = v => String(Math.floor((v % 1e5)/10)).padStart(4, '0');
+  return L[l1] + L[l2] + ' ' + pad(E) + ' ' + pad(N2);
+};
+
+/* ---------- surfaces ---------- */
+let Pk = [], cost, mask, pnet, elev, slope, water, access, flags, ev, net, zone = new Uint8Array(N), thr = [0, 0, 0];
+async function unpack() {
+  const bin = Uint8Array.from(atob(D.packed), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  const all = new Uint8Array(buf), plane = name => all.subarray(D.planes.indexOf(name) * N, (D.planes.indexOf(name) + 1) * N);
+  Pk = D.classes.map(c => { const q = plane('p_' + c.key), o = new Float32Array(N); for (let i = 0; i < N; i++) o[i] = c.pmax * (q[i] / 255) ** 2; return o; });
+  const qc = plane('cost'), lr = Math.log(SM.cmax / SM.cmin); cost = new Float32Array(N);
+  for (let i = 0; i < N; i++) cost[i] = SM.cmin * Math.exp(lr * qc[i] / 255);
+  mask = plane('mask'); pnet = plane('pnet'); elev = plane('elev'); slope = plane('slope'); water = plane('water'); access = plane('access'); flags = plane('flags');
+  ev = new Float32Array(N); net = new Float32Array(N);
+}
+function recompute() {
+  let mx = 0;
+  for (let i = 0; i < N; i++) { let s = 0; for (let k = 0; k < K; k++) s += Pk[k][i] * V[k]; ev[i] = s; net[i] = s - cost[i]; if (mask[i] === 0 && s > mx) mx = s; }
+  const nb = 4096, sums = new Float64Array(nb); let tot = 0;
+  for (let i = 0; i < N; i++) if (mask[i] === 0) { const b = Math.min(nb - 1, Math.floor(Math.sqrt(ev[i] / mx) * nb)); sums[b] += ev[i]; tot += ev[i]; }
+  let cum = 0, z = 0; const cap = SM.capture;
+  for (let b = nb - 1; b >= 0 && z < 3; b--) { cum += sums[b]; while (z < 3 && cum / tot >= cap[z]) { thr[z] = (b / nb) ** 2 * mx; z++; } }
+  const cnt = [0, 0, 0, 0, 0];
+  for (let i = 0; i < N; i++) { if (mask[i] !== 0) { zone[i] = 0; continue; } const e = ev[i]; const zz = e >= thr[0] ? 1 : e >= thr[1] ? 2 : e >= thr[2] ? 3 : 4; zone[i] = zz; cnt[zz]++; }
+  const open = cnt[1] + cnt[2] + cnt[3] + cnt[4];
+  zoneShare = [cnt[1] / open, cnt[2] / open, cnt[3] / open, cnt[4] / open];
+  evScale = quantileOpen(ev, 0.998); netScale = Math.max(quantileOpen(net, 0.998), 1);
+}
+let zoneShare = [0, 0, 0, 0], evScale = 1, netScale = 1;
+function quantileOpen(arr, q) { const s = []; for (let i = 0; i < N; i += 7) if (mask[i] === 0) s.push(arr[i]); s.sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))] || 1; }
+
+/* ---------- colour ---------- */
+const isDark = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const cprobe = document.createElement('span'); cprobe.style.display = 'none'; document.body.appendChild(cprobe);
+const colorOf = v => { cprobe.style.color = `var(${v})`; return getComputedStyle(cprobe).color; };
+function lut(stops, alphaAt) { const o = new Uint8ClampedArray(256 * 4), cs = stops.map(hex); for (let i = 0; i < 256; i++) { const t = i / 255, f = t * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(f)), u = f - j; for (let c = 0; c < 3; c++) o[i*4+c] = cs[j][c] + (cs[j+1][c] - cs[j][c]) * u; o[i*4+3] = 255 * alphaAt(t); } return o; }
+let SEQ, DIVP, DIVN, ZC, GREY;
+function palettes() {
+  const dk = isDark();
+  SEQ = lut(dk ? ['#3a1531', '#7a2a63', '#b8448f', '#e275b6', '#ffb3dc'] : ['#f6dceb', '#e7a3c8', '#cf62a2', '#a5327c', '#6b1550', '#420b31'], t => t < 0.02 ? 0 : Math.min(0.94, 0.12 + t * 1.6));
+  DIVP = lut(dk ? ['#3a1531', '#b8448f', '#ffb3dc'] : ['#f2d3e4', '#c04c92', '#5c1245'], t => Math.min(0.94, 0.25 + t * 1.3));
+  DIVN = lut(dk ? ['#1d2a3a', '#4f7fb0', '#9cc3ea'] : ['#dfe7f0', '#7d9fc4', '#355d88'], t => Math.min(0.6, 0.06 + t * 0.6));
+  ZC = dk ? [null, [255, 160, 214, 235], [196, 92, 157, 205], [110, 52, 92, 150], [0, 0, 0, 0]] : [null, [107, 21, 80, 225], [184, 68, 143, 190], [233, 167, 204, 150], [0, 0, 0, 0]];
+  GREY = dk ? [120, 116, 124, 120] : [128, 122, 132, 105];
+}
+
+/* ---------- map ---------- */
+const map = L.map('map', {zoomSnap: 0.25, minZoom: 10, maxZoom: 17, attributionControl: true, doubleClickZoom: true});
+const llb = L.latLngBounds([B.south, B.west], [B.north, B.east]);
+map.fitBounds(llb);
+map.attributionControl.setPrefix(false).addAttribution('Sites © HES (OGL) · DEM © Copernicus · soils © ISRIC');
+L.Popup.prototype.options.autoPanPaddingTopLeft = L.point(20, 76);
+map.createPane('base').style.zIndex = 150;
+map.createPane('surface').style.zIndex = 300;
+map.createPane('ref').style.zIndex = 380;
+map.createPane('blocks').style.zIndex = 420;
+const baseImg = L.imageOverlay('basemap.png', llb, {pane: 'base', className: 'basemap-img', attribution: '© OpenStreetMap contributors'}).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap contributors'});
+const CanvasOverlay = L.ImageOverlay.extend({ _initImage: function () { const el = this._image = this._url; L.DomUtil.addClass(el, 'leaflet-image-layer'); if (this._zoomAnimated) L.DomUtil.addClass(el, 'leaflet-zoom-animated'); L.DomUtil.addClass(el, 'ev-canvas'); el.onselectstart = L.Util.falseFn; el.onmousemove = L.Util.falseFn; } });
+const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+const ctx = cv.getContext('2d'), img = ctx.createImageData(nx, ny);
+const surf = new CanvasOverlay(cv, llb, {pane: 'surface', opacity: 0.85, interactive: false}).addTo(map);
+
+let view = 'ev', typeK = 0;
+function render() {
+  const px = img.data;
+  for (let i = 0; i < N; i++) {
+    const o = i * 4, m = mask[i];
+    let c = null;
+    if (m === 3 || (m === 4 && view !== 'type')) { px[o + 3] = 0; continue; }
+    if (view === 'zone') { c = m ? GREY : ZC[zone[i]]; px[o] = c[0]; px[o+1] = c[1]; px[o+2] = c[2]; px[o+3] = c[3]; continue; }
+    let L8, T;
+    if (view === 'ev') { T = SEQ; L8 = Math.sqrt(ev[i] / evScale); }
+    else if (view === 'type') { T = SEQ; L8 = Math.sqrt(Pk[typeK][i] / D.classes[typeK].pmax); }
+    else if (view === 'conf') { T = SEQ; L8 = pnet[i] / 255; }
+    else { const v = net[i]; if (v >= 0) { T = DIVP; L8 = Math.sqrt(v / netScale); } else { T = DIVN; L8 = Math.min(1, -v / (SM.cost.base_gbp * 4)); } }
+    const q = Math.max(0, Math.min(255, Math.round(L8 * 255))) * 4;
+    if (m && view !== 'type') { px[o] = (T[q] + GREY[0]) / 2; px[o+1] = (T[q+1] + GREY[1]) / 2; px[o+2] = (T[q+2] + GREY[2]) / 2; px[o+3] = Math.max(T[q+3] * 0.5, GREY[3]); }
+    else { px[o] = T[q]; px[o+1] = T[q+1]; px[o+2] = T[q+2]; px[o+3] = T[q+3]; }
+  }
+  ctx.putImageData(img, 0, 0);
+  legend();
+}
+
+function rampCss(T, steps = 12) { const s = []; for (let i = 0; i <= steps; i++) { const q = Math.round(i / steps * 255) * 4; s.push(`rgba(${T[q]},${T[q+1]},${T[q+2]},${Math.max(0.35, T[q+3] / 255).toFixed(2)}) ${(i / steps * 100).toFixed(0)}%`); } return `linear-gradient(90deg,${s.join(',')})`; }
+function legend() {
+  const g = `rgba(${GREY.slice(0, 3).join(',')},.6)`;
+  const greyRow = `<div class="keyrow"><i class="sw" style="background:${g}"></i>Protected or already investigated (greyed)</div>`;
+  let h = '';
+  if (view === 'ev') { const t = [0, .25, .5, .75, 1].map(u => gbp(u * u * evScale)); h = `<b>Expected research value of digging a 30 m cell</b><div class="ramp" style="background:${rampCss(SEQ)}"></div><div class="ticks">${t.map(x => `<span>${x}</span>`).join('')}</div>${greyRow}`; }
+  else if (view === 'type') { const c = D.classes[typeK]; const t = [0, .25, .5, .75, 1].map(u => pct(u * u * c.pmax, 1)); h = `<b>Chance a cell holds: ${esc(c.label)}</b><div class="ramp" style="background:${rampCss(SEQ)}"></div><div class="ticks">${t.map(x => `<span>${x}</span>`).join('')}</div><div class="note">Effort-corrected: as if surveyed like accessible open ground.</div>`; }
+  else if (view === 'conf') { const dflt = V.every((v, k) => v === V0[k]); h = `<b>Chance the cell's value exceeds its cost</b><div class="ramp" style="background:${rampCss(SEQ)}"></div><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><div class="note">From ${SM.draws}+ posterior simulations${dflt ? '' : ', at the elicited weights (not your edited ones)'}.</div>`; }
+  else if (view === 'net') { h = `<b>Expected value minus cost of evaluation</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:2px"><div class="ramp" style="background:${rampCss(DIVN, 8)};transform:scaleX(-1)"></div><div class="ramp" style="background:${rampCss(DIVP, 8)}"></div></div><div class="ticks"><span>${gbp(-SM.cost.base_gbp * 4)}</span><span>£0</span><span>${gbp(netScale)}</span></div><div class="note">Blue: costs more than expected value. Plum: expected to repay.</div>`; }
+  else { const nm = ['A', 'B', 'C', 'D']; h = `<b>Priority zones (open ground)</b>` + [1, 2, 3, 4].map(z => { const c = ZC[z]; return `<div class="keyrow"><i class="sw" style="background:rgba(${c[0]},${c[1]},${c[2]},${Math.max(.15, c[3] / 255)});${z === 4 ? 'border:1px solid var(--line)' : ''}"></i><span><b style="display:inline;font-size:13px">Zone ${nm[z-1]}</b> · ${pct(zoneShare[z-1], 1)} of open land · holds ${z === 4 ? 'the last' : z === 1 ? 'the first' : 'the next'} ${pct(z === 1 ? SM.capture[0] : z === 4 ? 1 - SM.capture[2] : SM.capture[z-1] - SM.capture[z-2])} of value</span></div>`; }).join('') + greyRow; }
+  $('#legend').innerHTML = h;
+}
+
+/* ---------- reference vectors ---------- */
+const refLayer = L.layerGroup();
+const rstyle = {major: {color: '#5f5864', weight: 2}, minor: {color: '#7b7480', weight: 1.2}, track: {color: '#7b7480', weight: 1, dashArray: '4 3'}, path: {color: '#8b848f', weight: .8, dashArray: '1 3'}};
+L.geoJSON(D.water, {pane: 'ref', interactive: false, style: f => ({color: '#5d93ba', weight: f.properties.cls === 'stream' ? .8 : 1.6, opacity: .9})}).addTo(refLayer);
+L.geoJSON(D.roads, {pane: 'ref', interactive: false, style: f => ({...rstyle[f.properties.cls], opacity: .85})}).addTo(refLayer);
+for (const f of D.places.features) { const [lng, lat] = f.geometry.coordinates; L.marker([lat, lng], {pane: 'ref', interactive: false, icon: L.divIcon({className: 'place-lbl', html: esc(f.properties.name), iconSize: null})}).addTo(refLayer); }
+refLayer.addTo(map);
+const outline = L.rectangle(llb, {pane: 'ref', color: colorOf('--ink'), weight: 1.2, fill: false, dashArray: '6 4', interactive: false}).addTo(map);
+const zoomClass = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('zlo', z < 12.5); c.toggle('zmid', z >= 12.5 && z < 14); };
+map.on('zoomend', zoomClass); zoomClass();
+
+const schedLayer = L.geoJSON(D.scheduled, {pane: 'ref', style: {color: '#4c4652', weight: 1, fillColor: '#4c4652', fillOpacity: .18, dashArray: '3 2'}, bubblingMouseEvents: false,
+  onEachFeature: (f, l) => l.bindPopup(`<h3>${esc(f.properties.DES_TITLE)}</h3><div class="note">Scheduled monument ${esc(f.properties.DES_REF)}. Excavation needs Scheduled Monument Consent from Historic Environment Scotland.</div><a href="${esc(f.properties.LINK)}" target="_blank" rel="noopener">Designation record</a>`)}).addTo(map);
+
+const SYM = {
+  settlement: '<circle cx="8" cy="8" r="5" fill="currentColor"/>',
+  ceremonial: '<path d="M8 2.5 13.5 13H2.5Z" fill="currentColor"/>',
+  rockart: '<circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/>',
+  finds: '<path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  postmed: '<rect x="3.5" y="3.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2"/>'
+};
+const symSvg = (k, col) => `<svg width="16" height="16" viewBox="0 0 16 16" style="color:${col};overflow:visible;filter:drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 1px var(--halo))">${SYM[k]}</svg>`;
+const statusTxt = {recorded: 'Recorded, not excavated', scheduled: 'Scheduled monument (protected)', excavated: 'Already excavated (radiocarbon-dated)'};
+const knownLayer = L.layerGroup();
+for (const f of D.known.features) {
+  const p = f.properties, [lng, lat] = f.geometry.coordinates, k = keys.indexOf(p.class);
+  const col = p.status === 'excavated' ? '#8d8792' : 'var(--sym)';
+  L.marker([lat, lng], {icon: L.divIcon({className: 'symi', html: symSvg(p.class, col), iconSize: [16, 16], iconAnchor: [8, 8]}), keyboard: false})
+    .bindPopup(`<h3>${esc(p.name)}</h3><div>${esc(labels[k])}</div><div class="note">${esc(p.type)}</div><div class="note">${esc(statusTxt[p.status])}${p.acc > 10 ? ` · located to ${esc(p.acc)} m` : ''}</div><a href="${esc(p.URL)}" target="_blank" rel="noopener">Canmore record ${esc(p.id)}</a>`).addTo(knownLayer);
+}
+knownLayer.addTo(map);
+const invLayer = L.layerGroup();
+for (const f of D.investigated.features) {
+  const p = f.properties, [lng, lat] = f.geometry.coordinates;
+  L.circleMarker([lat, lng], {pane: 'ref', radius: 5, color: '#4c4652', weight: 1.5, fillOpacity: 0, dashArray: '2 2', bubblingMouseEvents: false})
+    .bindPopup(`<h3>${esc(p.name)}</h3><div class="note">${esc(p.source)}. Masked from candidate areas (${100} m).</div>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Canmore record</a>` : ''}`).addTo(invLayer);
+}
+invLayer.addTo(map);
+$('#symkey').innerHTML = `<h3>Symbols</h3>` + keys.map((k, i) => `<div class="keyrow">${symSvg(k, 'var(--sym)')}<span>${esc(labels[i])}</span></div>`).join('') + `<div class="keyrow">${symSvg('settlement', '#8d8792')}<span>Grey symbol: already excavated</span></div>`;
+
+/* ---------- candidate blocks ---------- */
+const BL = D.blocks.map(b => ({...b}));
+const blockLayer = L.layerGroup().addTo(map);
+let portfolio = new Set();
+function evalBlocks() {
+  for (const b of BL) {
+    const vals = b.totals.map(t => t.reduce((s, x, k) => s + x * V[k], 0));
+    const srt = vals.slice().sort((a, b) => a - b), n = srt.length;
+    b.vals = vals; b.ev = vals.reduce((a, c) => a + c, 0) / n; b.net = b.ev - b.cost;
+    b.lo = srt[Math.floor(.05 * n)] - b.cost; b.hi = srt[Math.min(n - 1, Math.floor(.95 * n))] - b.cost;
+    b.p = vals.filter(v => v > b.cost).length / n;
+    b.sites = b.totals.reduce((a, t) => a + t.reduce((s, x) => s + x, 0), 0) / n;
+    b.byk = keys.map((_, k) => b.totals.reduce((a, t) => a + t[k], 0) / n);
+    b.be = b.ev > 0 ? topV() * b.cost / b.ev : Infinity;
+  }
+  BL.sort((a, b) => b.net - a.net);
+}
+const listK = o => keys.map(k => o[k] ? `${o[k]} ${shortLab[k].toLowerCase()}` : '').filter(Boolean).join(', ') || 'none';
+const topV = () => Math.max(...V);
+function blockPopup(b, i) {
+  return `<h3>Candidate ${i + 1} · ${esc(b.gridref)}</h3><div class="note">${esc(b.place)} (${b.place_km} km) · 150 m block, ${b.open_ha} ha unrecorded open ground</div>
+  <div class="pp-grid" style="margin-top:6px"><span>Expected new sites</span><b>${b.sites.toFixed(2)}</b><span>Expected value</span><b>${gbp(b.ev)}</b><span>Cost to evaluate</span><b>${gbp(b.cost)}</b><span>Value − cost</span><b>${gbp(b.net)}</b><span>90% interval</span><b>${gbp(b.lo)} to ${gbp(b.hi)}</b><span>Chance it repays</span><b>${pct(b.p)}</b><span>Repays if a ${esc(shortLab[keys[V.indexOf(topV())]].toLowerCase())} site is worth</span><b>${gbp(b.be)}</b></div>
+  <div class="note" style="margin-top:6px">New sites by type: ${keys.map((k, j) => `${shortLab[k].toLowerCase()} ${b.byk[j].toFixed(2)}`).join(', ')}</div>
+  <div class="note">Recorded but unexcavated sites inside (anchors for a later excavation): ${listK(b.known_in)}. Within 300 m: ${listK(b.known_nearby)}.</div>
+  <div class="note">Mean ${b.elev} m, slope ${b.slope}°, ${b.water_min} min walk to water, ${b.access_min} min from a track${b.forest > .3 ? `, ${pct(b.forest)} forestry` : ''}${b.peat > .3 ? `, ${pct(b.peat)} peat` : ''}.</div>`;
+}
+function drawBlocks() {
+  blockLayer.clearLayers();
+  BL.forEach((b, i) => {
+    const inP = portfolio.has(b.rank);
+    L.rectangle([b.sw, b.ne], {pane: 'blocks', bubblingMouseEvents: false, color: colorOf('--ink'), weight: inP ? 3 : 1.8, fillColor: colorOf('--acc'), fillOpacity: inP ? .25 : .06})
+      .bindPopup(blockPopup(b, i)).addTo(blockLayer);
+    L.marker([b.ne[0], b.sw[1]], {pane: 'blocks', icon: L.divIcon({className: '', html: `<span class="blk-lbl">${i + 1}</span>`, iconSize: [22, 18], iconAnchor: [0, 18]}), keyboard: false})
+      .on('click', () => { flyBlock(i); }).addTo(blockLayer);
+  });
+}
+function flyBlock(i) { const b = BL[i]; map.flyToBounds(L.latLngBounds(b.sw, b.ne).pad(3), {maxZoom: 16, duration: .6}); setTimeout(() => L.popup().setLatLng([b.ne[0], (b.sw[1] + b.ne[1]) / 2]).setContent(blockPopup(b, i)).openOn(map), 650); }
+function candTable() {
+  const tb = $('#cand tbody');
+  tb.innerHTML = BL.map((b, i) => `<tr class="pick${portfolio.has(b.rank) ? ' inport' : ''}" data-i="${i}" tabindex="0"><td class="n">${i + 1}</td><td>${esc(b.place)}<div class="note">${esc(b.gridref)}</div></td><td class="n">${b.sites.toFixed(2)}</td><td class="n">${gbp(b.net)}<div class="note">repays ${pct(b.p)}</div></td><td class="n">${gbp(b.be)}</td></tr>`).join('');
+  const good = BL.filter(b => b.p >= .5).length, tl = shortLab[keys[V.indexOf(topV())]].toLowerCase();
+  $('#cand-note').textContent = `${BL.length} blocks of 150 m × 150 m on unrecorded, unprotected ground, ranked by the expected value of what an evaluation would discover minus its cost. ${good ? `${good} of ${BL.length} are more likely than not to repay at the current values.` : `None repays at the current values.`} Break-even is the value of one newly found ${tl} site (other types in proportion) at which a block's expected value equals its cost: compare it with what your panel would pay. Click a row to fly there.`;
+}
+$('#cand').addEventListener('click', e => { const tr = e.target.closest('tr.pick'); if (tr) flyBlock(+tr.dataset.i); });
+$('#cand').addEventListener('keydown', e => { const tr = e.target.closest('tr.pick'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flyBlock(+tr.dataset.i); } });
+
+/* ---------- budget portfolio (0/1 knapsack on expected value) ---------- */
+function optimise(budget) {
+  const unit = 250, W = Math.floor(budget / unit), n = BL.length, w = BL.map(b => Math.ceil(b.cost / unit));
+  const best = new Float64Array(W + 1), keep = BL.map(() => new Uint8Array(W + 1));
+  for (let i = 0; i < n; i++) for (let c = W; c >= w[i]; c--) { const v = best[c - w[i]] + BL[i].ev; if (v > best[c]) { best[c] = v; keep[i][c] = 1; } }
+  const pick = []; let c = W; for (let i = n - 1; i >= 0; i--) if (keep[i][c]) { pick.push(i); c -= w[i]; }
+  return pick;
+}
+function updatePortfolio() {
+  const budget = +$('#budget').value; $('#budget-o').textContent = gbp(budget);
+  const pick = optimise(budget); portfolio = new Set(pick.map(i => BL[i].rank));
+  const S = BL[0].vals.length, draws = new Float64Array(S); let costSum = 0;
+  for (const i of pick) { costSum += BL[i].cost; BL[i].vals.forEach((v, s) => draws[s] += v); }
+  const srt = Array.from(draws).sort((a, b) => a - b), evp = srt.reduce((a, c) => a + c, 0) / S;
+  const pw = srt.filter(v => v > costSum).length / S;
+  const sites = keys.map((_, k) => pick.reduce((a, i) => a + BL[i].byk[k], 0));
+  $('#port').innerHTML = pick.length ? `<div class="row2"><div class="stat"><span>Blocks funded</span><b>${pick.map(i => i + 1).sort((a, b) => a - b).join(', ')}</b></div><div class="stat"><span>Cost</span><b>${gbp(costSum)}</b></div><div class="stat"><span>Expected value</span><b>${gbp(evp)}</b></div><div class="stat"><span>Chance value exceeds cost</span><b>${pct(pw)}</b></div></div><p class="note">Expected discoveries: ${keys.map((k, j) => `${sites[j].toFixed(2)} ${shortLab[k].toLowerCase()}`).join(', ')} (${sites.reduce((a, c) => a + c, 0).toFixed(1)} sites).</p>`
+    : `<p>No candidate block fits within ${gbp(budget)}. The cheapest costs ${gbp(Math.min(...BL.map(b => b.cost)))}.</p>`;
+  hist(srt, costSum);
+  candTable(); drawBlocks();
+}
+function hist(srt, c) {
+  const s = $('#hist svg'), W = s.clientWidth, H = s.clientHeight; if (!W || !srt.length || srt[srt.length - 1] === 0) { s.innerHTML = ''; return; }
+  const lo = Math.min(srt[0], c) * .95, hi = Math.max(srt[srt.length - 1], c) * 1.03, nb = 24, bw = (hi - lo) / nb, cnt = new Array(nb).fill(0);
+  srt.forEach(v => cnt[Math.min(nb - 1, Math.floor((v - lo) / bw))]++);
+  const m = {l: 8, r: 8, t: 22, b: 20}, iw = W - m.l - m.r, ih = H - m.t - m.b, mx = Math.max(...cnt), X = v => m.l + (v - lo) / (hi - lo) * iw;
+  const acc = colorOf('--acc');
+  let out = cnt.map((n, i) => n ? `<rect x="${(X(lo + i * bw) + 1).toFixed(1)}" y="${(m.t + ih - n / mx * ih).toFixed(1)}" width="${Math.max(1, iw / nb - 2).toFixed(1)}" height="${(n / mx * ih).toFixed(1)}" rx="2" fill="${acc}" opacity=".85"><title>${gbp(lo + i * bw)} to ${gbp(lo + (i + 1) * bw)}: ${n} of ${srt.length} simulations</title></rect>` : '').join('');
+  out += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" stroke="currentColor" opacity=".25"/>`;
+  out += `<line x1="${X(c)}" x2="${X(c)}" y1="${m.t - 4}" y2="${m.t + ih}" stroke="var(--ink)" stroke-width="2"/><text x="${X(c) + (X(c) > W * .6 ? -6 : 6)}" y="${m.t - 8}" text-anchor="${X(c) > W * .6 ? 'end' : 'start'}" style="fill:var(--ink)">Cost ${gbp(c)}</text>`;
+  out += `<text x="${m.l}" y="${H - 4}">${gbp(lo)}</text><text x="${W - m.r}" y="${H - 4}" text-anchor="end">${gbp(hi)}</text>`;
+  s.innerHTML = out;
+}
+const hro = new ResizeObserver(() => updatePortfolioHistOnly()); hro.observe($('#hist'));
+function updatePortfolioHistOnly() { if (BL[0] && BL[0].vals) { const pick = optimise(+$('#budget').value); const S = BL[0].vals.length, d = new Float64Array(S); let c = 0; for (const i of pick) { c += BL[i].cost; BL[i].vals.forEach((v, s) => d[s] += v); } hist(Array.from(d).sort((a, b) => a - b), c); } }
+
+/* ---------- value sliders ---------- */
+function sliders() {
+  $('#sliders').innerHTML = D.classes.map((c, k) => `<div class="slider"><label for="v${k}">${symSvg(c.key, 'var(--sym)')} ${esc(c.label)}</label><output id="v${k}o">${gbp(V[k])}</output><input type="range" id="v${k}" min="0" max="150000" step="1000" value="${V[k]}" aria-describedby="ahp-note"></div>`).join('');
+  $('#ahp-note').textContent = `Research value of finding one site of each type. Defaults come from an Analytic Hierarchy Process comparison (consistency ratio ${SM.ahp_cr}, below Saaty's 0.10 limit), scaled so the top type equals a typical ${gbp(SM.anchor)} research-excavation award. Replace them with your panel's figures; the map, zones, ranking and portfolio update.`;
+}
+let pending = 0;
+$('#sliders').addEventListener('input', e => { const k = +e.target.id.slice(1); if (isNaN(k)) return; V[k] = +e.target.value; $(`#v${k}o`).textContent = gbp(V[k]); cancelAnimationFrame(pending); pending = requestAnimationFrame(refresh); });
+$('#reset-v').addEventListener('click', () => { V = V0.slice(); sliders(); refresh(); });
+
+/* ---------- KPIs and finding ---------- */
+function headline() {
+  const g10 = D.cv.gains.find(g => Math.abs(g.area - .1) < 1e-6) || D.cv.gains[1];
+  const unrec = D.classes.reduce((a, c) => a + Math.max(0, c.expected_core - c.recorded_core), 0);
+  $('#kpis').innerHTML = `<div class="kpi"><div class="fig-num">${pct(zoneShare[0], 1)}</div><span>of open land is zone A, holding a quarter of all expected value</span></div>
+  <div class="kpi"><div class="fig-num">${pct(g10.sites_captured)}</div><span>of held-out sites fall in the top 10% of land the model ranks</span></div>
+  <div class="kpi"><div class="fig-num">≈${Math.round(unrec / 10) * 10}</div><span>sites the model expects are still unrecorded in this area</span></div>`;
+  const top = BL[0], tl = shortLab[keys[V.indexOf(topV())]].toLowerCase();
+  const verdict = top.net > 0
+    ? `is expected to repay its ${gbp(top.cost)} evaluation by ${gbp(top.net)} (${pct(top.p)} chance it repays)`
+    : `would repay its ${gbp(top.cost)} evaluation if a newly found ${tl} site is worth ${gbp(top.be)} or more (now ${gbp(topV())})`;
+  $('#finding').innerHTML = `Best prospect: <b>candidate 1 near ${esc(top.place)} (${esc(top.gridref)})</b>, with ${top.sites.toFixed(1)} expected new sites, ${verdict}. Zone A covers <b>${pct(zoneShare[0], 1)}</b> of the ${Math.round(SM.open_ha).toLocaleString('en-GB')} ha of unrecorded, unprotected ground but holds a quarter of its expected research value.`;
+}
+
+/* ---------- cell popup ---------- */
+function cellPopup(ll) {
+  const j = cellAt(ll); if (j < 0 || mask[j] === 3) return;
+  const m = mask[j], z = zone[j], fl = flags[j];
+  const bars = keys.map((k, i) => `<span>${shortLab[k]}</span><b>${pct(Pk[i][j], 2)}</b>`).join('');
+  L.popup().setLatLng(ll).setContent(`<h3>${gridRef(ll.lat, ll.lng)}</h3>
+  <div class="note">${m === 1 ? 'Scheduled monument: protected' : m === 2 ? 'Already excavated or evaluated nearby' : m === 4 ? 'Recorded site here: already discovered, so no discovery value' : 'Zone ' + 'ABCD'[z - 1]} · ${elev[j] * 2} m, slope ${slope[j]}°${fl & 1 ? ', forestry' : ''}${fl & 2 ? ', peat' : ''}</div>
+  ${m === 4 ? '' : `<div class="pp-grid" style="margin-top:6px"><span>Expected value</span><b>${gbp(ev[j])}</b><span>Cost to evaluate</span><b>${gbp(cost[j])}</b><span>Value − cost</span><b>${gbp(net[j])}</b><span>Chance it repays</span><b>${pct(pnet[j] / 255)}</b></div>`}
+  <h3 style="margin-top:8px">Chance of a site, by type</h3><div class="pp-grid">${bars}</div>
+  <div class="note" style="margin-top:6px">${water[j]} min walk to fresh water · ${access[j]} min from a road or track</div>`).openOn(map);
+}
+
+/* ---------- parcel tool ---------- */
+let drawing = false, verts = [], drawLine = null, drawPoly = null;
+function setDrawing(on) { drawing = on; $('#draw').disabled = on; $('#finish').disabled = !on; map.getContainer().style.cursor = on ? 'crosshair' : ''; map.getContainer().classList.toggle('drawing', on); if (on) map.closePopup(); if (on) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable(); }
+$('#draw').addEventListener('click', () => { clearParcel(); setDrawing(true); });
+$('#finish').addEventListener('click', () => finishParcel());
+$('#clear').addEventListener('click', () => clearParcel());
+function clearParcel() { verts = []; if (drawLine) map.removeLayer(drawLine); if (drawPoly) map.removeLayer(drawPoly); drawLine = drawPoly = null; $('#area').innerHTML = ''; $('#clear').disabled = true; setDrawing(false); }
+function finishParcel() { setDrawing(false); if (verts.length < 3) { $('#area').innerHTML = '<p class="note">Place at least three corners.</p>'; return; } if (drawLine) map.removeLayer(drawLine); drawPoly = L.polygon(verts, {color: colorOf('--ink'), weight: 2, fillOpacity: .05, pane: 'blocks', interactive: false}).addTo(map); $('#clear').disabled = false; parcelStats(); }
+function parcelStats() {
+  const P = verts.map(v => merc(v.lat, v.lng));
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const c0 = Math.max(0, Math.floor((Math.min(...xs) - X0) / CS)), c1 = Math.min(nx - 1, Math.floor((Math.max(...xs) - X0) / CS));
+  const r0 = Math.max(0, Math.floor((Y1 - Math.max(...ys)) / CS)), r1 = Math.min(ny - 1, Math.floor((Y1 - Math.min(...ys)) / CS));
+  const inside = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  let land = 0, open = 0, nk = 0, sev = 0, scost = 0, zc = [0, 0, 0, 0]; const sk = new Array(K).fill(0); let totOpenEv = 0, nOpen = 0;
+  for (let i = 0; i < N; i++) if (mask[i] === 0) { totOpenEv += ev[i]; nOpen++; }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const j = r * nx + c; if (mask[j] === 3) continue;
+    if (!inside(X0 + (c + .5) * CS, Y1 - (r + .5) * CS)) continue;
+    land++; for (let k = 0; k < K; k++) sk[k] += Pk[k][j];
+    if (mask[j] === 4) nk++;
+    if (mask[j] === 0) { open++; sev += ev[j]; scost += cost[j]; zc[zone[j] - 1]++; }
+  }
+  const ha = c => (c * SM.cell_m * SM.cell_m / 1e4);
+  if (!land) { $('#area').innerHTML = '<p class="note">That parcel holds no mapped land.</p>'; return; }
+  $('#area').innerHTML = `<div class="row2"><div class="stat"><span>Land</span><b>${ha(land).toFixed(1)} ha</b></div><div class="stat"><span>Open to excavation</span><b>${ha(open).toFixed(1)} ha</b></div><div class="stat"><span>Expected value</span><b>${gbp(sev)}</b></div><div class="stat"><span>Cost to evaluate</span><b>${gbp(scost)}</b></div><div class="stat"><span>Value − cost</span><b>${gbp(sev - scost)}</b></div><div class="stat"><span>Share of landscape value</span><b>${pct(sev / totOpenEv, 2)}</b></div></div>
+  <p class="note">Recorded but unexcavated sites inside: ${nk}. Expected sites (all land in the parcel, effort-corrected, recorded or not): ${keys.map((k, i) => `${sk[i].toFixed(2)} ${shortLab[k].toLowerCase()}`).join(', ')}. Open ground by zone: ${['A', 'B', 'C', 'D'].map((z, i) => `${z} ${open ? pct(zc[i] / open) : '0%'}`).join(', ')}. Per hectare of open ground it holds ${open ? ((sev / open) / (totOpenEv / nOpen)).toFixed(1) : 0}× the landscape average value. Intervals for drawn parcels are not simulated; use a candidate block for those.</p>`;
+}
+map.on('click', e => { if (drawing) { verts.push(e.latlng); if (drawLine) drawLine.setLatLngs(verts); else drawLine = L.polyline(verts, {color: colorOf('--ink'), weight: 2, dashArray: '4 3', pane: 'blocks', interactive: false}).addTo(map); return; } cellPopup(e.latlng); });
+map.on('dblclick', () => { if (drawing) finishParcel(); });
+
+/* ---------- controls ---------- */
+const typeSel = $('#typesel');
+typeSel.innerHTML = D.classes.map((c, k) => `<option value="${k}">${esc(c.label)}</option>`).join('');
+$('#viewseg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; for (const x of $('#viewseg').children) x.setAttribute('aria-pressed', x === b); typeSel.hidden = view !== 'type'; render(); });
+typeSel.addEventListener('change', () => { typeK = +typeSel.value; render(); });
+const tog = (id, layer) => $(id).addEventListener('change', e => e.target.checked ? layer.addTo(map) : map.removeLayer(layer));
+tog('#l-known', knownLayer); tog('#l-sched', schedLayer); tog('#l-inv', invLayer); tog('#l-blocks', blockLayer); tog('#l-ref', refLayer);
+$('#l-osm').addEventListener('change', e => { if (e.target.checked) { osm.addTo(map); map.removeLayer(baseImg); } else { map.removeLayer(osm); baseImg.addTo(map); } });
+$('#opac').addEventListener('input', e => { surf.setOpacity(e.target.value / 100); $('#opac-o').textContent = e.target.value + '%'; });
+$('#budget').value = SM.default_budget;
+$('#budget').addEventListener('input', () => updatePortfolio());
+$('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#cmd').textContent); $('#copy').textContent = 'Copied'; } catch (_) { $('#copy').textContent = 'Select the text above to copy'; } setTimeout(() => $('#copy').textContent = 'Copy commands', 1800); });
+{ // live OSM tiles work outside sandboxed hosts; inside them the embedded terrain basemap is used
+  const c = map.getCenter(), z = 12, n = 2 ** z, tx = Math.floor((c.lng + 180) / 360 * n), ty = Math.floor((1 - Math.log(Math.tan(c.lat * rad) + 1 / Math.cos(c.lat * rad)) / Math.PI) / 2 * n);
+  const probe = new Image(); let done = false;
+  probe.onload = () => { done = true; $('#l-osm').disabled = false; $('#osm-note').textContent = ''; $('#l-osm').checked = true; osm.addTo(map); map.removeLayer(baseImg); refLayer.remove(); $('#l-ref').checked = false; };
+  probe.onerror = () => { done = true; $('#osm-note').textContent = '(blocked here; showing the embedded terrain map)'; };
+  setTimeout(() => { if (!done) $('#osm-note').textContent = '(unavailable; showing the embedded terrain map)'; }, 6000);
+  probe.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
+}
+
+/* ---------- evidence ---------- */
+function evidence() {
+  const cvd = D.cv, g10 = cvd.gains.find(g => Math.abs(g.area - .1) < 1e-6) || cvd.gains[1];
+  $('#cv-text').innerHTML = `Under ${cvd.block_km} km spatial-block cross-validation (${cvd.folds} folds), the top <b>10%</b> of land ranked by expected value holds <b>${pct(g10.sites_captured)}</b> of sites the model had never seen: a Kvamme gain of ${g10.kvamme_gain.toFixed(2)}. Any-site AUC is ${cvd.auc_any.toFixed(2)}.`;
+  const per = cvd.per_class;
+  $('#aucbars').innerHTML = per.map(p => `<div class="r"><span>${symSvg(p.key, 'var(--sym)')} ${esc(shortLab[p.key])}</span><div class="t"><i style="width:${Math.max(0, (p.auc - .5) / .5 * 100).toFixed(1)}%"></i></div><span class="v">${p.auc.toFixed(2)}</span></div>`).join('');
+  $('#cv-note').textContent = `AUC: chance a held-out site cell outranks an unrecorded cell (0.5 = guessing, bar starts there). Calibration, predicted v. recorded held-out sites: ${per.map(p => `${shortLab[p.key].toLowerCase()} ${Math.round(p.expected)} v. ${p.observed}`).join(', ')}. Among site cells the most probable type is right ${pct(cvd.type_accuracy)} of the time (always guessing the commonest type: ${pct(cvd.type_baseline)}).`;
+  const eff = D.effort;
+  $('#efftab tbody').innerHTML = eff.map(e => `<tr><td>${esc(labels[keys.indexOf(e.key)])}</td><td class="n">${e.forest_hidden >= 0 ? pct(e.forest_hidden) : '+' + pct(-e.forest_hidden)}<div class="note">${pct(e.forest_lo)} to ${pct(e.forest_hi)}</div></td><td class="n">×${e.road_doubling.toFixed(2)}</td></tr>`).join('');
+  $('#effort-text').textContent = `Recorded sites cluster where fieldworkers could walk and see. The model learns how strongly each type's record thins out under modern forestry and away from vehicle access, then predicts as if every cell were open ground ${SM.effort_reference.dist_road_m} m from a track. This lifts potential inside plantations and remote moorland, which is where unrecorded sites are most likely to remain.`;
+  $('#cost-note').textContent = `Cost of evaluating one cell: ${gbp(SM.cost.base_gbp)} base + ${gbp(SM.cost.land_access_gbp)} access consent + ${SM.cost.access_round_trips} round trips at ${gbp(SM.cost.team_rate_gbp_per_hour)}/h of Tobler walking time from the nearest road or track; ×1.5 above ${SM.cost.slope_moderate_deg}° slope, ×3 above ${SM.cost.slope_steep_deg}°; + ${gbp(SM.cost.forestry_gbp)} in forestry, + ${gbp(SM.cost.peat_gbp)} on peat. All editable in config.yml.`;
+  const src = [['Canmore (Historic Environment Scotland)', 'Recorded sites and their types', 'Open Government Licence v3', 'https://canmore.org.uk'], ['Scottish Radiocarbon Index (HES)', 'Sites already excavated', 'Open Government Licence v3', 'https://canmore.org.uk'], ['Scheduled Monuments (HES)', 'Legal exclusion mask', 'Open Government Licence v3', 'https://portal.historicenvironment.scot'], ['Copernicus GLO-30 DEM', 'Elevation, slope, prominence, viewsheds, walking time, hillshade', 'Copernicus DEM licence (free)', 'https://registry.opendata.aws/copernicus-dem/'], ['OpenStreetMap', 'Roads, tracks, streams, lochs, forestry, places', 'ODbL', 'https://www.openstreetmap.org/copyright'], ['SoilGrids 2.0 (ISRIC)', 'Topsoil organic carbon and pH; peat', 'CC BY 4.0', 'https://soilgrids.org']];
+  $('#srcs').innerHTML = src.map(s => `<tr><td><a href="${s[3]}" target="_blank" rel="noopener">${esc(s[0])}</a></td><td>${esc(s[1])}</td><td>${esc(s[2])}</td></tr>`).join('');
+  const lim = [
+    `Value weights are elicited judgements, not market prices: the ${gbp(SM.anchor)} anchor and AHP comparisons should come from your review panel.`,
+    `"Already dug" is known only where radiocarbon dates or fieldwork events are published; older excavations without either are not masked.`,
+    `The effort correction rests on two proxies (forestry, distance from tracks). Where they also track genuine settlement choice, potential in remote ground is overstated.`,
+    `Sites are points at 30 m: large monuments span several cells, and records located only to 100 m add positional noise. Records located to 1 km were not used.`,
+    `Probabilities describe recorded-site types under Canmore's classification; types never recorded here (e.g. Mesolithic shell middens) cannot be predicted.`,
+    `Soils come from 250 m global predictions; local survey would sharpen the peat and fertility terms.`];
+  $('#limits').innerHTML = lim.map(l => `<li>${esc(l)}</li>`).join('');
+  $('#gen').textContent = `Built ${SM.generated} from ${SM.n_records.toLocaleString('en-GB')} Canmore records (${SM.n_train} training sites). Deviance explained ${pct(SM.dev_expl, 1)}.`;
+}
+function capChart() {
+  const s = $('#capfig svg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const c = D.cv.capture, m = {l: 40, r: 14, t: 14, b: 34}, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = a => m.l + a * iw, Y = v => m.t + ih - v * ih, acc = colorOf('--acc');
+  let o = [0, .25, .5, .75, 1].map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('');
+  o += [0, .25, .5, .75, 1].map((a, i) => (W < 520 && i % 2) ? '' : `<text x="${X(a)}" y="${H - 16}" text-anchor="middle">${a * 100}%</text>`).join('');
+  o += `<text x="${m.l + iw / 2}" y="${H - 2}" text-anchor="middle">share of land, highest expected value first</text>`;
+  o += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="currentColor" opacity=".45" stroke-dasharray="4 4"/><text x="${X(.62)}" y="${Y(.56)}" text-anchor="start">guessing</text>`;
+  o += `<path d="${c.map((p, i) => (i ? 'L' : 'M') + X(p.area).toFixed(1) + ' ' + Y(p.sites).toFixed(1)).join('')}" fill="none" stroke="${acc}" stroke-width="2.5"/>`;
+  const p10 = c.find(p => Math.abs(p.area - .1) < 1e-6);
+  if (p10) { const lx = X(.34), ly = Y(.1); o += `<line x1="${X(.1)}" y1="${Y(p10.sites)}" x2="${lx - 4}" y2="${ly - 14}" stroke="var(--ink)" opacity=".5"/><circle cx="${X(.1)}" cy="${Y(p10.sites)}" r="5" fill="${acc}" stroke="var(--bg)" stroke-width="2"/><text x="${lx}" y="${ly - 6}" style="fill:var(--ink)">Top 10% of land holds</text><text x="${lx}" y="${ly + 11}" style="fill:var(--ink)">${pct(p10.sites)} of held-out sites</text>`; }
+  o += c.map(p => `<circle cx="${X(p.area)}" cy="${Y(p.sites)}" r="9" fill="transparent"><title>Top ${pct(p.area, 1)} of land: ${pct(p.sites, 1)} of held-out sites, ${pct(p.value, 1)} of their value</title></circle>`).join('');
+  s.innerHTML = o;
+}
+let effK = 0;
+function effTabs() { $('#efftabs').innerHTML = keys.map((k, i) => `<button aria-pressed="${i === effK}" data-k="${i}">${esc(shortLab[k])}</button>`).join(''); }
+$('#efftabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; effK = +b.dataset.k; effTabs(); effCharts(); });
+function effCharts() {
+  const box = $('#effs');
+  if (!box.children.length) box.innerHTML = D.effects.map((_, i) => `<div><div class="note" style="color:var(--ink);font-weight:600" id="effl${i}"></div><div class="fig"><svg id="effs${i}"></svg></div></div>`).join('');
+  D.effects.forEach((e, i) => {
+    const s = $('#effs' + i), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+    $('#effl' + i).textContent = `${e.label} (${e.unit})`;
+    const c = e.classes[effK], lo = c.f.map((f, j) => Math.exp(f - 2 * c.se[j])), hi = c.f.map((f, j) => Math.exp(f + 2 * c.se[j])), mid = c.f.map(Math.exp);
+    const yl = Math.max(1 / 20, Math.min(.5, ...lo)), yh = Math.min(20, Math.max(2, ...hi));
+    const m = {l: 30, r: 6, t: 6, b: 18}, iw = W - m.l - m.r, ih = H - m.t - m.b, x0 = e.x[0], x1 = e.x[e.x.length - 1];
+    const X = v => m.l + (v - x0) / (x1 - x0) * iw, Y = v => m.t + ih - (Math.log(Math.min(yh, Math.max(yl, v))) - Math.log(yl)) / (Math.log(yh) - Math.log(yl)) * ih;
+    const acc = colorOf('--acc');
+    const band = e.x.map((x, j) => `${X(x).toFixed(1)},${Y(hi[j]).toFixed(1)}`).join(' ') + ' ' + e.x.map((x, j) => `${X(x).toFixed(1)},${Y(lo[j]).toFixed(1)}`).reverse().join(' ');
+    const yt = [yl, 1, yh].map(v => `<text x="${m.l - 4}" y="${Y(v) + 4}" text-anchor="end">×${v >= 1 ? fmt1(v) : v.toFixed(2)}</text>`).join('');
+    s.innerHTML = `<polygon points="${band}" fill="${acc}" opacity=".16"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(1)}" y2="${Y(1)}" stroke="currentColor" opacity=".3"/>
+      <polyline points="${e.x.map((x, j) => `${X(x).toFixed(1)},${Y(mid[j]).toFixed(1)}`).join(' ')}" fill="none" stroke="${acc}" stroke-width="2"/>${yt}
+      <text x="${m.l}" y="${H - 3}">${fmt1(x0)}</text><text x="${W - m.r}" y="${H - 3}" text-anchor="end">${fmt1(x1)}</text>
+      ${e.x.map((x, j) => `<rect x="${X(x) - iw / 80}" y="${m.t}" width="${iw / 40}" height="${ih}" fill="transparent"><title>${fmt1(x)} ${e.unit}: odds ×${mid[j].toFixed(2)} (${lo[j].toFixed(2)} to ${hi[j].toFixed(2)})</title></rect>`).join('')}`;
+  });
+}
+const ero = new ResizeObserver(() => { capChart(); effCharts(); }); ero.observe($('#capfig'));
+
+/* ---------- boot ---------- */
+function refresh() { recompute(); render(); evalBlocks(); updatePortfolio(); headline(); }
+const themeObs = new MutationObserver(() => { palettes(); render(); drawBlocks(); capChart(); effCharts(); updatePortfolioHistOnly(); });
+themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { palettes(); render(); });
+(async () => {
+  try {
+    await unpack();
+    palettes(); sliders(); effTabs(); refresh(); evidence(); capChart(); effCharts();
+    $('#loading').remove();
+  } catch (err) { $('#loading').textContent = 'Could not unpack the model surfaces in this browser (' + err.message + ').'; console.error(err); }
+})();
+}
+</script>
+</body>
+</html>

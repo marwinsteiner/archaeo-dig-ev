@@ -1,0 +1,13 @@
+class,accurate,Freq
+ceremonial,FALSE,7
+finds,FALSE,8
+postmed,FALSE,0
+rockart,FALSE,2
+settlement,FALSE,1
+,FALSE,14
+ceremonial,TRUE,182
+finds,TRUE,57
+postmed,TRUE,367
+rockart,TRUE,252
+settlement,TRUE,130
+,TRUE,1493

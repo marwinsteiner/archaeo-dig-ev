@@ -1,0 +1,191 @@
+{
+  "block_km": 4,
+  "folds": 5,
+  "auc_any": 0.8001,
+  "auc_ev": 0.7972,
+  "type_accuracy": 0.4102,
+  "type_baseline": 0.3794,
+  "per_class": [
+    {
+      "key": "settlement",
+      "label": "Settlement & domestic",
+      "n_sites": 130,
+      "auc": 0.8272,
+      "expected": 139.9971,
+      "observed": 130
+    },
+    {
+      "key": "ceremonial",
+      "label": "Funerary & ceremonial monument",
+      "n_sites": 181,
+      "auc": 0.8226,
+      "expected": 179.2967,
+      "observed": 181
+    },
+    {
+      "key": "rockart",
+      "label": "Prehistoric rock art",
+      "n_sites": 220,
+      "auc": 0.8742,
+      "expected": 261.4264,
+      "observed": 220
+    },
+    {
+      "key": "finds",
+      "label": "Artefact findspot / lithic scatter",
+      "n_sites": 53,
+      "auc": 0.8311,
+      "expected": 50.8791,
+      "observed": 53
+    },
+    {
+      "key": "postmed",
+      "label": "Post-medieval rural settlement",
+      "n_sites": 357,
+      "auc": 0.7414,
+      "expected": 370.4912,
+      "observed": 357
+    }
+  ],
+  "capture": [
+    {
+      "area": 0,
+      "sites": 0,
+      "value": 0
+    },
+    {
+      "area": 0.005,
+      "sites": 0.0584,
+      "value": 0.0627
+    },
+    {
+      "area": 0.01,
+      "sites": 0.0914,
+      "value": 0.1
+    },
+    {
+      "area": 0.02,
+      "sites": 0.1435,
+      "value": 0.1645
+    },
+    {
+      "area": 0.03,
+      "sites": 0.1849,
+      "value": 0.2101
+    },
+    {
+      "area": 0.05,
+      "sites": 0.2465,
+      "value": 0.2728
+    },
+    {
+      "area": 0.075,
+      "sites": 0.3209,
+      "value": 0.3387
+    },
+    {
+      "area": 0.1,
+      "sites": 0.3879,
+      "value": 0.4013
+    },
+    {
+      "area": 0.15,
+      "sites": 0.5165,
+      "value": 0.5411
+    },
+    {
+      "area": 0.2,
+      "sites": 0.6142,
+      "value": 0.637
+    },
+    {
+      "area": 0.25,
+      "sites": 0.6886,
+      "value": 0.7199
+    },
+    {
+      "area": 0.3,
+      "sites": 0.7503,
+      "value": 0.7787
+    },
+    {
+      "area": 0.4,
+      "sites": 0.847,
+      "value": 0.8694
+    },
+    {
+      "area": 0.5,
+      "sites": 0.9001,
+      "value": 0.9131
+    },
+    {
+      "area": 0.6,
+      "sites": 0.9458,
+      "value": 0.954
+    },
+    {
+      "area": 0.7,
+      "sites": 0.9756,
+      "value": 0.9835
+    },
+    {
+      "area": 0.8,
+      "sites": 0.9904,
+      "value": 0.9936
+    },
+    {
+      "area": 0.9,
+      "sites": 0.9968,
+      "value": 0.9986
+    },
+    {
+      "area": 1,
+      "sites": 1,
+      "value": 1
+    }
+  ],
+  "gains": [
+    {
+      "area": 0.05,
+      "sites_captured": 0.2465,
+      "kvamme_gain": 0.7972
+    },
+    {
+      "area": 0.1,
+      "sites_captured": 0.3879,
+      "kvamme_gain": 0.7422
+    },
+    {
+      "area": 0.2,
+      "sites_captured": 0.6142,
+      "kvamme_gain": 0.6744
+    }
+  ],
+  "per_fold": [
+    {
+      "fold": 1,
+      "n_sites": 152,
+      "auc_any": 0.8118
+    },
+    {
+      "fold": 2,
+      "n_sites": 252,
+      "auc_any": 0.8109
+    },
+    {
+      "fold": 3,
+      "n_sites": 163,
+      "auc_any": 0.8165
+    },
+    {
+      "fold": 4,
+      "n_sites": 292,
+      "auc_any": 0.744
+    },
+    {
+      "fold": 5,
+      "n_sites": 82,
+      "auc_any": 0.8284
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+14:34:58 CV fits took 13.0 min 
+         key                              label n_sites       auc  expected
+1 settlement              Settlement & domestic     130 0.8272383 139.99706
+2 ceremonial     Funerary & ceremonial monument     181 0.8226154 179.29674
+3    rockart               Prehistoric rock art     220 0.8742019 261.42639
+4      finds Artefact findspot / lithic scatter      53 0.8311345  50.87907
+5    postmed     Post-medieval rural settlement     357 0.7414390 370.49119
+  observed
+1      130
+2      181
+3      220
+4       53
+5      357
+  area sites_captured kvamme_gain
+1 0.05      0.2465462   0.7971983
+2 0.10      0.3878852   0.7421918
+3 0.20      0.6142402   0.6743945
+  fold n_sites   auc_any
+1    1     152 0.8118209
+2    2     252 0.8109100
+3    3     163 0.8165354
+4    4     292 0.7439603
+5    5      82 0.8284357
+14:35:01 AUC any-site 0.800 | EV-ranked 0.797 | type accuracy 0.41 (baseline 0.38) 

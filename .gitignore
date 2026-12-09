@@ -1,0 +1,9 @@
+# Raw downloads and large intermediates are rebuilt by the pipeline
+data/raw/
+data/derived/
+*.part
+.Rhistory
+.RData
+.Rproj.user/
+*.aux.xml
+outputs/cells_ev.csv.gz

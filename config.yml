@@ -1,0 +1,127 @@
+# ---------------------------------------------------------------------------
+# archaeo-dig-ev configuration
+# Every number a practitioner might want to argue about lives here.
+# ---------------------------------------------------------------------------
+
+study_area:
+  name: "Kilmartin Glen and Mid-Argyll"
+  # British National Grid (EPSG:27700), metres: xmin, ymin, xmax, ymax
+  bbox_bng: [172000, 686000, 196000, 710000]
+  res_m: 30            # ground cell size (matches the 30 m Copernicus DEM)
+
+# Mutually exclusive archaeological states. k = 0 ("no site") is the baseline.
+# Each Canmore SITETYPE is split into its components ("CAIRN (BRONZE AGE), CIST (BRONZE AGE)")
+# and each component is matched against `types` (regex on the type name) and `periods`
+# (regex on the bracketed period). A record takes the highest-`priority` class matched;
+# a cell holding several records likewise takes the highest-priority class.
+classes:
+  - key: settlement
+    label: "Settlement & domestic"
+    note: "Duns, forts, hut circles, roundhouses, crannogs, burnt mounds, prehistoric enclosures"
+    priority: 4
+    types: "^(GALLERIED DUN|DUN|FORT|VITRIFIED FORT|PROMONTORY FORT|HILLFORT|BROCH|HUT CIRCLE|HUT-CIRCLE|ROUNDHOUSE|ROUND HOUSE|CRANNOG|HOMESTEAD|BURNT MOUND|ISLAND DWELLING)"
+    periods: "PREHISTORIC|NEOLITHIC|NEOL|BRONZE AGE|IRON AGE|MESOLITHIC|EARLY MEDIEVAL|ROMAN|PERIOD UNASSIGNED|PERIOD UNKNOWN|^$"
+    extra_types: "^(SETTLEMENT|ENCLOSURE|ROCK SHELTER|CAVE|MIDDEN|SHELL MIDDEN|PALISADED ENCLOSURE|HOUSE|OCCUPATION SITE|HEARTH|BURIED LAND SURFACE)"
+    extra_periods: "PREHISTORIC|NEOLITHIC|NEOL|BRONZE AGE|IRON AGE|MESOLITHIC|EARLY MEDIEVAL"
+  - key: ceremonial
+    label: "Funerary & ceremonial monument"
+    note: "Cairns, chambered cairns, cists, standing stones, stone circles, henges, barrows"
+    priority: 3
+    types: "^(CHAMBERED CAIRN|CHAMBERED TOMB|LONG CAIRN|ROUND CAIRN|SHORT CIST|LONG CIST|ROUND BARROW|SQUARE BARROW|BURIAL CAIRN|KERB CAIRN|KERBED CAIRN|RING CAIRN|CAIRN|CIST|STANDING STONE|STONE CIRCLE|STONE SETTING|STONE ROW|STONE PAIR|HENGE|BARROW|CREMATION|CINERARY URN|TIMBER CIRCLE|CURSUS)"
+    periods: "PREHISTORIC|NEOLITHIC|NEOL|BRONZE AGE|IRON AGE|MESOLITHIC|PERIOD UNASSIGNED|PERIOD UNKNOWN|^$"
+    exclude_types: "CLEARANCE|MARKER|MEMORIAL|BOUNDARY|SURVEY"
+  - key: rockart
+    label: "Prehistoric rock art"
+    note: "Cup-and-ring and cup-marked rocks and stones"
+    priority: 2
+    types: "^(CUP AND RING MARKED|CUP-AND-RING MARKED|CUP MARKED|RING MARKED|CARVED ROCK|CARVED STONE|ROCK ART|ROCK CARVING)"
+    periods: "PREHISTORIC|NEOLITHIC|NEOL|BRONZE AGE|PERIOD UNASSIGNED|PERIOD UNKNOWN|^$"
+  - key: finds
+    label: "Artefact findspot / lithic scatter"
+    note: "Flint and stone tools, lithic scatters, prehistoric pottery and metalwork findspots"
+    priority: 1.5
+    types: "^(LITHIC SCATTER|LITHIC WORKING SITE|FLINT SCATTER|ARTEFACT SCATTER|HOARD|SWORD|DAGGER|RAPIER|FINDSPOT|UNIDENTIFIED FLINT|FLINT|PITCHSTONE|SCRAPER|FLAKE|BLADE|CORE|MICROLITH|ARROWHEAD|AXEHEAD|FLAT AXEHEAD|SOCKETED AXEHEAD|AXE|ADZE|MACEHEAD|SPEARHEAD|KNIFE|HAMMERSTONE|BEAKER|FOOD VESSEL|POTTERY|CARVED STONE BALL|JET)"
+    periods: "PREHISTORIC|NEOLITHIC|NEOL|BRONZE AGE|IRON AGE|MESOLITHIC|PERIOD UNASSIGNED|PERIOD UNKNOWN|FLINT|STONE|BRONZE|TOOL|POTTERY|^$"
+  - key: postmed
+    label: "Post-medieval rural settlement"
+    note: "Farmsteads, townships and shieling huts (deserted rural settlement)"
+    priority: 1
+    types: "^(FARMSTEAD|TOWNSHIP|SHIELING HUT|SHIELING|SHIELINGS|SHIELING HUTS)"
+    periods: "POST MEDIEVAL|MEDIEVAL|18TH CENTURY|19TH CENTURY|PERIOD UNASSIGNED|PERIOD UNKNOWN"
+
+# Records with worse positional accuracy than this are not used to train the model.
+max_accuracy_m: 100
+
+# ---------------------------------------------------------------------------
+# Value weights V_k: Analytic Hierarchy Process.
+# pairwise[i][j] = how much more research value class i carries than class j
+# (Saaty 1-9 scale), class order as in `classes`. Rationale for defaults:
+# Mid-Argyll is monument-rich but settlement-poor (ScARF research priorities),
+# so domestic contexts with datable, stratified deposits are rated highest.
+# ---------------------------------------------------------------------------
+value:
+  # columns:  settlement, ceremonial, rock art, findspot/lithics, post-medieval
+  pairwise:
+    - [1,        2,        4,   3,   5]    # settlement
+    - [0.5,      1,        2,   2,   3]    # ceremonial
+    - [0.25,     0.5,      1,   1,   2]    # rock art
+    - [0.333333, 0.5,      1,   1,   2]    # findspot / lithic scatter (Mesolithic is a regional priority)
+    - [0.2,      0.333333, 0.5, 0.5, 1]    # post-medieval rural settlement
+  # Monetary anchor: V for the top-ranked class, in GBP. Default = a typical
+  # small research-excavation award, i.e. what funders already reveal they will
+  # pay to investigate one such site. Replace with your panel's figure.
+  anchor_gbp: 50000
+
+# ---------------------------------------------------------------------------
+# Cost of evaluating one 30 m cell (test pits / evaluation trench), GBP.
+# C_i = (base + access + land) * slope_factor + ground premiums
+# ---------------------------------------------------------------------------
+cost:
+  base_gbp: 1200            # one team-day of test-pitting incl. finds processing
+  team_rate_gbp_per_hour: 90
+  access_round_trips: 2     # walk-ins per cell evaluated (out and back, kit carried)
+  land_access_gbp: 100      # flat landowner / consent administration per cell
+  slope_moderate_deg: 15    # above: +50% (step trenching, safety)
+  slope_steep_deg: 25       # above: x3 (rope access / unworkable)
+  forestry_gbp: 900         # felling / brash clearance, forestry permissions
+  peat_gbp: 700             # deep overburden, dewatering (high soil organic carbon)
+  peat_soc_threshold: 3000  # SoilGrids SOC, dg/kg (3000 = 30% C, i.e. >50% organic matter: peat). OSM wetland also counts.
+
+# ---------------------------------------------------------------------------
+# Model
+# ---------------------------------------------------------------------------
+model:
+  n_background: 20000       # case-control sample of k = 0 cells (intercepts prior-corrected afterwards)
+  k_covariate: 5            # basis size per covariate smooth
+  k_spatial: 60             # basis size of the spatial random effect s(x, y)
+  optimizer: efs            # REML via extended Fellner-Schall (see R/model.R)
+  n_draws: 300              # posterior draws for uncertainty propagation
+  seed: 20261209
+  viewshed_observers: 250   # random observer points for the cumulative viewshed
+  viewshed_res_m: 90
+  # Effort (observer-bias) covariates are fitted, then fixed at these reference
+  # values for prediction: "what we would expect to have recorded had every
+  # cell been surveyed like accessible open ground".
+  effort_reference:
+    dist_road_quantile: 0.25
+    forest: 0
+
+cv:
+  block_km: 4
+  folds: 5
+
+# ---------------------------------------------------------------------------
+# Zoning and candidate areas
+# ---------------------------------------------------------------------------
+zones:
+  # EV-capture zoning: Zone A is the smallest area holding the first 25% of the
+  # landscape's total expected value, B the next 25%, and so on.
+  capture: [0.25, 0.50, 0.75]
+  excavated_buffer_m: 100     # around already-investigated locations (radiocarbon-dated sites, fieldwork events)
+  scheduled_buffer_m: 10      # around scheduled monument polygons (no digging without Scheduled Monument Consent)
+  # Candidate dig areas are fixed-size blocks so they compete on equal terms:
+  block_cells: 5              # 5 x 5 cells = 150 m x 150 m = 2.25 ha
+  min_open_share: 0.8         # at least 80% of a block must be unprotected, uninvestigated land
+  min_separation_m: 300       # spread candidates over distinct places
+  max_candidates: 25
+  default_budget_gbp: 60000
